@@ -1,25 +1,24 @@
 # Quant-portfolio
 
-A growing collection of **quantitative finance models and experiments**, implemented for learning, validation, and portfolio visibility. The repo is organized as **one top-level folder per model or sub-project**; each module can keep its own `README.md` for local context, while **this file remains the single place that lists every module and mirrors their substance** so newcomers see the full picture without opening multiple files.
+A growing collection of **quantitative finance models and experiments**, implemented for learning, validation, and portfolio visibility. Each module lives in its own top-level directory with its own README; this file indexes every module and summarizes its substance so newcomers see the full picture without opening multiple files.
 
-**Today:** European options pricing (Black-Scholes family). **Next:** more models and tooling will be added as sibling directories here—same pattern: code + optional module README + summary duplicated below.
+**Today:** European options pricing (Black-Scholes family) — four independent pricing methods, Monte Carlo with variance reduction, analytical Greeks, and full cross-validation. **Next:** more models and tooling will be added as sibling directories — same pattern: code + module README + summary here.
 
 ---
 
 ## Modules
 
 | Module | Path | Focus | Status |
-|--------|------|--------|--------|
-| Black-Scholes & lattice/MC | [`black-scholes/`](black-scholes/) | Analytical, binomial, trinomial, Monte Carlo (WIP) | Active |
-| *(planned)* | — | e.g. Greeks/VaR, other pricers, backtests | — |
+|--------|------|-------|--------|
+| Black-Scholes & lattice/MC | [`black-scholes/`](black-scholes/) | Analytical, binomial, trinomial, Monte Carlo | Done |
+| *(planned)* | — | C++ rebuild for performance benchmarking | — |
+| *(planned)* | — | e.g. VaR, backtests, other pricers | — |
 
 ---
 
 ## Black-Scholes (`black-scholes/`)
 
-> **Status: work in progress** — Monte Carlo simulation is under active development.
-
-European options pricing implemented from scratch in Python using four independent approaches. Completed methods agree with the closed-form Black-Scholes solution; trees are checked against it in a notebook.
+European options pricing implemented from scratch in Python using four independent approaches. All methods converge to the same fair price, validated with put-call parity, standard error analysis, and Greeks comparison.
 
 ### Methods
 
@@ -28,92 +27,90 @@ European options pricing implemented from scratch in Python using four independe
 | Closed-form Black-Scholes | `black-scholes/python/analytical.py` | Done |
 | Cox-Ross-Rubinstein binomial tree | `black-scholes/python/binomial.py` | Done |
 | Trinomial tree | `black-scholes/python/trinomial.py` | Done |
-| Monte Carlo (GBM paths) | `black-scholes/python/montecarlo.py` | In progress |
+| Monte Carlo (plain + antithetic) | `black-scholes/python/montecarlo.py` | Done |
 
-#### Closed-form (analytical)
+### What's validated
 
-Standard \(d_1\)/\(d_2\) notation (Hull convention):
-
-$$d_1 = \frac{1}{\sigma\sqrt{\tau}} \left[ \ln\frac{S}{K} + \left(r + \frac{\sigma^2}{2}\right)\tau \right], \qquad d_2 = d_1 - \sigma\sqrt{\tau}$$
-
-$$C = S\,\Phi(d_1) - K e^{-r\tau}\,\Phi(d_2), \qquad P = K e^{-r\tau}\,\Phi(-d_2) - S\,\Phi(-d_1)$$
-
-#### Binomial tree
-
-CRR lattice with risk-neutral probability \(p = (e^{r\,\Delta t} - d) / (u - d)\), where \(u = e^{\sigma\sqrt{\Delta t}}\) and \(d = 1/u\). Backward induction from terminal payoffs discounted at the risk-free rate. Includes a bounds check on \(p\) to catch degenerate inputs.
-
-#### Trinomial tree
-
-Three-branch lattice with jump size \(u = e^{\sigma\sqrt{2\,\Delta t}}\). Probabilities \(p_u\), \(p_m\), \(p_d\) follow moment-matching (Kamrad–Ritchken style). Typically converges faster than binomial for a comparable number of time steps.
-
-#### Monte Carlo (WIP)
-
-Geometric Brownian motion paths. Planned: antithetic variates, convergence vs. number of paths (log scale), and variance comparison vs. plain Monte Carlo.
+- **Five pricing methods agree:** analytical, binomial, trinomial, plain MC, and MC with antithetic variates all converge to the same call/put prices.
+- **Put-call parity** verified across all methods: C − P = S − Ke^(−rτ).
+- **Standard error and 95% confidence intervals** reported for both MC variants; antithetic variates reduce SE by ~30%.
+- **Greeks** (Delta, Gamma, Vega, Theta, Rho) computed analytically and via MC finite differences with common random numbers — results match.
+- **Convergence plot** on log scale shows trees converging quickly and MC tightening over 10² to 10⁶ paths.
 
 ### Sample results
 
-Default parameters: \(S=100\), \(K=100\), \(r=5\%\), \(\sigma=20\%\), \(\tau=1\) year.
+Default parameters: S=100, K=100, r=5%, σ=20%, τ=1 year.
 
 ```
-           Implementation       Call        Put
+           Implementation      Call      Put      C - P   Parity         SE                 95% CI
+----------------------------------------------------------------------------------------------------
+Python
+------
+           Analytical         10.45     5.57     4.8771        ✓          —                      —
+           Binomial           10.45     5.57     4.8800        ✓          —                      —
+           Trinomial          10.45     5.57     4.8800        ✓          —                      —
+           Monte Carlo        10.45     5.57     4.8771        ✓     0.0147     [10.42, 10.48]
+           MC Antithetic      10.45     5.57     4.8771        ✓     0.0104     [10.43, 10.47]
+----------------------------------------------------------------------------------------------------
+           Expected C-P                          4.8771                        SE reduction: ~30%
+```
+
+```
+Greek        Analytical           MC      MC Anti
 --------------------------------------------------
-           Analytical           10.45       5.57
-           Binomial             10.45       5.57
-           Trinomial            10.45       5.57
+Delta          0.636831     0.635929     0.636727
+Gamma          0.018762     0.018696     0.018824
+Vega          37.524035    37.450364    37.559801
+Theta         -6.414028    -6.403523    -6.417580
+Rho           53.232482    53.167510    53.229803
 ```
 
-The notebook [`black-scholes/anaysis.ipynb`](black-scholes/anaysis.ipynb) plots binomial and trinomial prices against the analytical solution as the number of time steps grows.
+### Research connection
 
-### Layout (Black-Scholes)
-
-```
-black-scholes/
-├── python/
-│   ├── analytical.py
-│   ├── binomial.py
-│   ├── trinomial.py
-│   └── montecarlo.py
-├── anaysis.ipynb
-└── README.md
-```
-
-### Research note
-
-The Black-Scholes PDE is the same class of problem as the heat equation—the PDE studied in my co-authored work on thermal diffusion in metal rods (*American Journal of Physics*, Vol. 93, Sep 2025, [DOI: 10.1119/5.0269525](https://doi.org/10.1119/5.0269525)). Finite-difference ideas from that line of work connect naturally to lattice methods for derivatives; this module is the pricing side of that bridge.
+The Black-Scholes PDE is the same class of problem as the heat equation — the PDE studied in my co-authored work on thermal diffusion in metal rods (*American Journal of Physics*, Vol. 93, Sep 2025, [DOI: 10.1119/5.0269525](https://doi.org/10.1119/5.0269525)). Finite-difference ideas from that research connect directly to lattice methods for derivatives pricing and to the MC finite-difference Greeks computed here. This module is the pricing side of that bridge.
 
 ### Roadmap (Black-Scholes)
 
-- [x] Closed-form Black-Scholes  
-- [x] Binomial tree + convergence plot  
-- [x] Trinomial tree + convergence plot  
-- [ ] Monte Carlo with antithetic variates  
-- [ ] Single chart: all four methods  
-- [ ] `pytest` (put–call parity, convergence, boundaries)  
-- [ ] C++ rebuild for benchmarking  
+- [x] Closed-form Black-Scholes
+- [x] Binomial tree with convergence plot
+- [x] Trinomial tree with convergence plot
+- [x] Monte Carlo with antithetic variates
+- [x] Five methods on one convergence chart (log scale)
+- [x] Put-call parity verification (all methods)
+- [x] Standard error + confidence intervals
+- [x] Analytical Greeks (Delta, Gamma, Vega, Theta, Rho)
+- [x] MC Greeks via finite differences (plain + antithetic)
+- [ ] pytest suite (put-call parity, convergence, boundary conditions)
+- [ ] C++ rebuild for performance benchmarking
 
-### Dependencies (Black-Scholes)
+### Dependencies
 
-- NumPy  
-- SciPy  
-- Matplotlib (notebook only)  
+- NumPy
+- SciPy
+- Matplotlib (notebook only)
 
-### References (Black-Scholes)
+### References
 
-- Hull, J.C. *Options, Futures, and Other Derivatives*  
-- Sargent, T. & Stachurski, J. *QuantEcon* — Monte Carlo methods  
-- Cox, J., Ross, S., & Rubinstein, M. (1979). Option pricing: A simplified approach. *Journal of Financial Economics*  
+- Hull, J.C. *Options, Futures, and Other Derivatives*
+- Sargent, T. & Stachurski, J. *QuantEcon* — Monte Carlo methods
+- Cox, J., Ross, S., & Rubinstein, M. (1979). Option pricing: A simplified approach. *Journal of Financial Economics*
 
 ---
 
-## Repository layout (repo root)
+## Repository layout
 
 ```
 Quant-portfolio/
 ├── README.md                 # this file — index + full module summaries
 ├── black-scholes/
-│   ├── README.md             # Black-Scholes–local notes (optional duplicate)
-│   └── ...
+│   ├── python/
+│   │   ├── analytical.py     # Closed-form B-S + Greeks
+│   │   ├── binomial.py       # CRR binomial tree
+│   │   ├── trinomial.py      # Trinomial tree
+│   │   └── montecarlo.py     # Monte Carlo (plain + antithetic) + MC Greeks
+│   ├── anaysis.ipynb         # Convergence analysis notebook
+│   └── README.md             # Module-level README
 └── …                         # future modules as new top-level directories
 ```
 
-When new modules are added, extend the **Modules** table above and append a new major section with the same depth (purpose, status, math/code pointers, roadmap, deps, references as relevant).
+When new modules are added, extend the **Modules** table above and append a new major section with the same depth.
