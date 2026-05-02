@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.stats import norm
+from numba import njit
 '''
     Variables
 
@@ -39,3 +40,26 @@ def binomial_put_price(sigma:float,tau:float,S:float,K:float,r:float,n:float)->f
 
 
 
+
+@njit
+def binomial_call_price_njit(sigma: float, tau: float, S: float, K: float, r: float, n: int, put: bool = False) -> float:
+    dt = tau / n
+    up = np.exp(sigma * np.sqrt(dt))
+    down = 1 / up
+    p = (np.exp(r * dt) - down) / (up - down)
+
+    up_p = np.arange(0, n + 1, 1)
+    down_p = np.arange(n, -1, -1)
+    arr = S * up**up_p * down**down_p
+
+    arr = np.maximum(arr - K, 0) if not put else np.maximum(K - arr, 0)
+
+    for _ in range(n):
+        arr = (p * arr[1:] + (1 - p) * arr[:-1]) * np.exp(-r * dt)
+
+    return arr[0]
+
+
+
+def binomial_put_price_njit(sigma:float,tau:float,S:float,K:float,r:float,n:float)->float:
+    return binomial_call_price(sigma,tau,S,K,r,n,True)
