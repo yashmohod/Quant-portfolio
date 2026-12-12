@@ -1,6 +1,7 @@
 import numpy as np
 from numpy.random import randn
 from numba import njit
+
 """
     Variables
 
@@ -46,6 +47,7 @@ def monte_carlo_call_price(
 
     return price, se, ci_lower, ci_upper
 
+
 def monte_carlo_put_price(
     sigma: float,
     tau: float,
@@ -71,7 +73,7 @@ def monte_carlo_call_price_njit(
     antithetic: bool = False,
 ) -> float:
     Z = np.random.randn(n)
-    st = S * np.exp((r - sigma*sigma/2) * tau + sigma * np.sqrt(tau) * Z)
+    st = S * np.exp((r - sigma * sigma / 2) * tau + sigma * np.sqrt(tau) * Z)
     payoff = np.maximum(st - K, 0)
     return np.mean(payoff) * np.exp(-r * tau)
 
@@ -86,8 +88,6 @@ def monte_carlo_put_price_njit(
     antithetic: bool = False,
 ) -> float:
     return monte_carlo_call_price_njit(sigma, tau, S, K, r, n, True, antithetic)
-
-
 
 
 def mc_greek(
